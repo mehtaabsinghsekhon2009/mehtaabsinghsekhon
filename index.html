@@ -29,6 +29,8 @@ li{border-bottom:1px solid #8886;padding:8px 0;overflow-wrap:anywhere}
 <h2>My drive</h2>
 <input id="files" type="file" multiple>
 <button id="up">Upload</button>
+<p><label>📷 Take photo<input class="cam" type="file" accept="image/*" capture="environment"></label>
+<label>🎥 Record video<input class="cam" type="file" accept="video/*" capture="environment"></label></p>
 <input id="title" placeholder="Note title">
 <input id="note" placeholder="Write a short note">
 <button id="addnote">Save note</button>
@@ -97,6 +99,13 @@ async function upload(list){
 $('up').onclick = () => upload([...$('files').files].map(f => [f.name, f]));
 $('addnote').onclick = () => $('note').value && upload([[($('title').value || 'note') + '.txt', new Blob([$('note').value], {type:'text/plain'})]]);
 $('find').oninput = draw;
+document.querySelectorAll('.cam').forEach(input => input.onchange = async () => {
+  const f = input.files[0];
+  if (!f) return;
+  if (f.size > 50 * 1024 * 1024) say('Too big: the limit is 50 MB. Record a shorter video.');
+  else await upload([[f.name, f]]);
+  input.value = '';
+});
 $('in').onclick = async () => {
   if (!sb) return say('Setup not finished: add your Supabase values.');
   const {error} = await sb.auth.signInWithPassword({email:$('email').value, password:$('pw').value});
