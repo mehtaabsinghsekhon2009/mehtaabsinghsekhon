@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mehtaabsinghsekhon | Official website</title>
+<meta name="description" content="The personal website of Mehtaabsinghsekhon.">
+<style>
+:root{color-scheme:light dark}
+body{margin:0 auto;max-width:600px;padding:24px 16px;font:16px/1.5 system-ui,sans-serif}
+h1{font-size:clamp(26px,8vw,44px);overflow-wrap:anywhere}
+input,button{font:inherit;padding:10px;margin:4px 0;box-sizing:border-box}
+input{width:100%}
+li{border-bottom:1px solid #8886;padding:8px 0;overflow-wrap:anywhere}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Mehtaabsinghsekhon</h1>
+<p>Welcome to the personal website of Mehtaabsinghsekhon.</p>
+<p id="msg"></p>
+<details id="login">
+<summary>Owner login</summary>
+<input id="email" type="email" placeholder="Email" autocomplete="username">
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+<button id="in">Unlock</button>
+</details>
+<section id="drive" hidden>
+<h2>My drive</h2>
+<input id="files" type="file" multiple>
+<button id="up">Upload</button>
+<input id="title" placeholder="Note title">
+<input id="note" placeholder="Write a short note">
+<button id="addnote">Save note</button>
+<input id="find" type="search" placeholder="Search">
+<ul id="list"></ul>
+<button id="out">Log out</button>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Public connection values (safe to publish)
+const URL_ = 'https://mwddfcpyfjgfwneqnwaq.supabase.co';
+const KEY = 'sb_publishable_f8q7QpKZOojR1URaXSKMQg_LOVRuzR3';
+
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+let sb, uid, items = [];
+const box = () => sb.storage.from('drive');
+
+function show(session){
+  uid = session?.user.id;
+  $('drive').hidden = !uid;
+  $('login').hidden = !!uid;
+  if (uid) load(); else { items = []; draw(); }
+}
+async function load(){
+  const {data, error} = await box().list(uid, {limit:1000, sortBy:{column:'created_at', order:'desc'}});
+  if (error) return say(error.message);
+  items = data; draw();
+}
+async function put(name, body){
+  const safe = name.replace(/[^\w.\- ]/g, '_');
+  const {error} = await box().upload(`${uid}/${Date.now()}-${safe}`, body);
+  if (error) throw error;
+}
+function button(text, fn, parent){
+  const b = document.createElement('button');
+  b.textContent = text; b.onclick = fn; parent.append(b, ' ');
+}
+function draw(){
+  const q = $('find').value.toLowerCase();
+  $('list').textContent = '';
+  for (const f of items.filter(f => f.name.toLowerCase().includes(q))){
+    const li = document.createElement('li'), name = f.name.replace(/^\d+-/, '');
+    li.append(name, document.createElement('br'));
+    const path = `${uid}/${f.name}`;
+    button('Download', async () => {
+      const {data, error} = await box().createSignedUrl(path, 60, {download:name});
+      if (error) return say(error.message);
+      location.href = data.signedUrl;
+    }, li);
+    button('Delete', async () => {
+      if (!confirm(`Delete ${name}?`)) return;
+      const {error} = await box().remove([path]);
+      if (error) return say(error.message);
+      load();
+    }, li);
+    $('list').append(li);
+  }
+}
+async function upload(list){
+  say('Uploading…');
+  try { for (const [n, b] of list) await put(n, b); say('Saved.'); }
+  catch (e) { say(e.message); }
+  load();
+}
+$('up').onclick = () => upload([...$('files').files].map(f => [f.name, f]));
+$('addnote').onclick = () => $('note').value && upload([[($('title').value || 'note') + '.txt', new Blob([$('note').value], {type:'text/plain'})]]);
+$('find').oninput = draw;
+$('in').onclick = async () => {
+  if (!sb) return say('Setup not finished: add your Supabase values.');
+  const {error} = await sb.auth.signInWithPassword({email:$('email').value, password:$('pw').value});
+  $('pw').value = '';
+  say(error ? error.message : '');
+};
+$('out').onclick = () => sb.auth.signOut();
+
+if (!URL_.startsWith('PASTE')){
+  sb = supabase.createClient(URL_, KEY);
+  sb.auth.onAuthStateChange((_, session) => setTimeout(() => show(session), 0));
+}
+</script>
+</body>
+</html>
